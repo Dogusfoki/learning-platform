@@ -124,7 +124,14 @@ const deleteLesson = (lesson) => {
                                     {{ lesson.content }}
                                 </p>
                             </div>
-
+                            <Link
+                                :href="`/lessons/${lesson.id}/edit`"
+                                class="mr-2"
+                            >
+                                <Button variant="outline" size="sm"
+                                    >Edit</Button
+                                >
+                            </Link>
                             <Button
                                 variant="destructive"
                                 size="sm"

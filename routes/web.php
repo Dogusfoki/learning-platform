@@ -148,8 +148,47 @@ Route::post('/topics/{topic}/lessons', function (Topic $topic, Request $request)
         ->route('topics.show', $topic)
         ->with('success', 'Lesson created!');
 })->name('topics.lessons.store');
+Route::get('/lessons/{lesson}/edit', function (Lesson $lesson) {
+    abort_unless($lesson->topic->course?->user_id === auth()->id(), 403);
+
+    return Inertia::render('Lessons/Edit', [
+        'lesson' => $lesson,
+        'topic' => $lesson->topic,
+    ]);
+})->name('lessons.edit');
 
 
+Route::put('/lessons/{lesson}', function (Lesson $lesson, Request $request) {
+    abort_unless($lesson->topic->course?->user_id === auth()->id(), 403);
+
+    $validated = $request->validate([
+        'title' => 'required|string|max:255',
+        'content' => 'required|string',
+        'video' => [
+            'nullable',
+            'file',
+            'mimetypes:video/mp4,video/webm,video/ogg,video/quicktime',
+            'max:51200',
+        ],
+    ]);
+
+    if ($request->hasFile('video')) {
+        if ($lesson->video_path) {
+            Storage::disk('public')->delete($lesson->video_path);
+        }
+        $lesson->video_path = $request->file('video')->store('videos', 'public');
+    }
+
+    $lesson->update([
+        'title' => $validated['title'],
+        'content' => $validated['content'],
+        'video_path' => $lesson->video_path,
+    ]);
+
+    return redirect()
+        ->route('topics.show', $lesson->topic)
+        ->with('success', 'Lesson updated!');
+})->name('lessons.update');
 Route::delete('/lessons/{lesson}', function (Lesson $lesson) {
     abort_unless($lesson->topic->course?->user_id === auth()->id(), 403);
     if ($lesson->video_path) {
