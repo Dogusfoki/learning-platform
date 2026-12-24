@@ -2,6 +2,8 @@
 
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\RegisterController;
+use App\Http\Controllers\CourseController;
+use App\Http\Controllers\ProgressController;
 use App\Http\Controllers\UserController;
 use App\Models\Course;
 use App\Models\Lesson;
@@ -210,3 +212,8 @@ Route::get('dashboard', function () {
         'projects' => fn () => App\Models\Project::withCount('comments')->get(),
         ]);
 })->middleware(['auth', 'verified'])->name('dashboard');
+
+Route::middleware('auth')->group(function () {
+    Route::get('/courses/{course}', [CourseController::class, 'show']);
+    Route::patch('/lessons/{lesson}/progress', [ProgressController::class, 'update']);
+});

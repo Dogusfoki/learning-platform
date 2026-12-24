@@ -2,11 +2,12 @@
 
 namespace Database\Seeders;
 
+use App\Models\Course;
+use App\Models\Lesson;
+use App\Models\Topic;
 use App\Models\User;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
-use App\Models\Course;
-use App\Models\Topic;
 
 class DatabaseSeeder extends Seeder
 {
@@ -18,16 +19,41 @@ class DatabaseSeeder extends Seeder
     public function run(): void
     {
         $this->call([
-        UserSeeder::class,
-        CourseSeeder::class,
-    ]);
+            UserSeeder::class,
+            CourseSeeder::class,
+            TopicSeeder::class,
+            LessonSeeder::class,
+            LessonUserSeeder::class,
+        ]);
+        $lessons = Lesson::all();
+
+        if ($lessons->isEmpty()) {
+            $this->command->warn('Ders bulunamadı, pivot seed atlandı.');
+            return;
+        }
+
+        User::all()->each(function (User $user) use ($lessons) {
+            $picked = $lessons->random(min(3, $lessons->count()));
+
+            foreach ($picked as $lesson) {
+                $status = collect(['not_started', 'in_progress', 'completed'])->random();
+
+                $user->lessons()->syncWithoutDetaching([
+                    $lesson->id => [
+                        'status' => $status,
+                        'completed_at' => $status === 'completed' ? now() : null,
+                    ],
+                ]);
+            }
+        });
+
 
         // User::factory(10)->create();
 
-        User::factory()->create([
-            'name' => 'Test User',
-            'email' => 'test@example.com',
-        ]);
+        User::firstOrCreate(
+            ['email' => 'test@example.com'],
+            ['name' => 'Test User', 'password' => 'password']
+        );
 
         Course::create([
             'title' => 'Laravel 11',
@@ -57,6 +83,5 @@ class DatabaseSeeder extends Seeder
             'course_id' => 1,
             'title' => 'Eloquent',
         ]);
-
     }
 }

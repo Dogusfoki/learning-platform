@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 class Lesson extends Model
 {
@@ -26,5 +27,13 @@ class Lesson extends Model
     public function topic(): BelongsTo
     {
         return $this->belongsTo(Topic::class, 'topics_id');
+    }
+
+    public function users(): BelongsToMany
+    {
+        return $this->belongsToMany(User::class)
+            ->using(LessonProgress::class)
+            ->withPivot('status', 'completed_at')
+            ->withTimestamps();
     }
 }
