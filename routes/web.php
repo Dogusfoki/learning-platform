@@ -2,6 +2,8 @@
 
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\RegisterController;
+use App\Http\Controllers\CourseController;
+use App\Http\Controllers\ProgressController;
 use App\Http\Controllers\UserController;
 use App\Models\Course;
 use App\Models\Lesson;
@@ -14,6 +16,7 @@ use Inertia\Inertia;
 Route::get('/', function () {
     return Inertia::render('Home');
 });
+
 
 Route::get('/login', [LoginController::class, 'create'])->name('login');
 Route::post('/login', [LoginController::class, 'store'])->name('login.store');
@@ -55,6 +58,7 @@ Route::middleware('auth')->group(function () {
             'course' => $course,
         ]);
     })->name('courses.edit');
+    Route::get('/courses', [CourseController::class, 'index'])->middleware('auth')->name('courses.index');
 
     Route::put('courses/{course}', function (Course $course) {
         abort_unless($course->user_id === auth()->id(), 403);
@@ -91,12 +95,6 @@ Route::middleware('auth')->group(function () {
 
         return redirect()->route('courses.index')->with('success', 'Topic created!');
     })->name('courses.topics.store');
-
-    Route::get('/courses', function () {
-        return Inertia::render('Courses/Index', [
-            'courses' => fn () => App\Models\Course::where('user_id', auth()->id())->paginate(10),
-            'topics' => fn () => App\Models\Topic::all()->groupBy('course_id'),]);
-    })->name('courses.index');
 
     Route::get('/topics/{topic}', function (Topic $topic) {
         $topic->load('lessons');
@@ -210,3 +208,8 @@ Route::get('dashboard', function () {
         'projects' => fn () => App\Models\Project::withCount('comments')->get(),
         ]);
 })->middleware(['auth', 'verified'])->name('dashboard');
+
+Route::middleware('auth')->group(function () {
+    Route::get('/courses/{course}', [CourseController::class, 'show']);
+    Route::patch('/lessons/{lesson}/progress', [ProgressController::class, 'update']);
+});

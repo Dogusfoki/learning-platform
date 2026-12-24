@@ -1,6 +1,6 @@
 <script setup>
 import { Link, router } from "@inertiajs/vue3";
-import { ref, watch } from "vue";
+import { computed, ref } from "vue";
 import { Button } from "@/components/ui/button";
 import {
     Table,
@@ -17,7 +17,6 @@ import {
     DialogFooter,
     DialogHeader,
     DialogTitle,
-    DialogTrigger,
 } from "@/components/ui/dialog";
 import {
     Card,
@@ -28,99 +27,73 @@ import {
     CardDescription,
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 
 const props = defineProps({
     courses: {
-        type: Object,
-        required: true,
-    },
-    topics: {
-        type: Object,
+        type: Array,
         default: () => [],
     },
 });
 
-const allCourses = ref(props.courses.data);
+const topicForms = ref({});
+const courseToDelete = ref(null);
+const topicToDelete = ref(null);
 
-watch(
-    () => props.courses,
-    (newCourses) => {
-        const existingIds = new Set(
-            allCourses.value.map((course) => course.id),
-        );
-
-        const newItems = newCourses.data.filter(
-            (course) => !existingIds.has(course.id),
-        );
-
-        allCourses.value = [...allCourses.value, ...newItems];
-    },
+const totalTopics = computed(() =>
+    props.courses.reduce((sum, course) => sum + course.topics.length, 0),
 );
 
 function createTopic(course) {
-    const title = topicForms.value[course.id];
+    const title = topicForms.value[course.id]?.trim();
 
-    if (!title) {
-        return;
-    }
+    if (!title) return;
 
-    router.post(`/courses/${course.id}/topics`, {
-        title,
-    });
-
-    topicForms.value[course.id] = "";
-}
-
-function loadMore() {
-    router.reload({
-        only: ["courses"],
-        data: {
-            page: props.courses.current_page + 1,
+    router.post(
+        `/courses/${course.id}/topics`,
+        { title },
+        {
+            preserveScroll: true,
+            onSuccess: () => {
+                topicForms.value[course.id] = "";
+            },
         },
-    });
+    );
 }
 
-function confirmDelete() {
-    router.delete(`/courses/${courseToDelete.value.id}`, {
-        onSuccess: () => {
-            allCourses.value = allCourses.value.filter(
-                (c) => c.id !== courseToDelete.value.id,
-            );
+function confirmDeleteCourse() {
+    if (!courseToDelete.value) return;
 
+    router.delete(`/courses/${courseToDelete.value.id}`, {
+        preserveScroll: true,
+        onSuccess: () => {
             courseToDelete.value = null;
         },
     });
 }
 
-const courseToDelete = ref(null);
-
-const topicForms = ref({});
-
-const topicToDelete = ref(null);
-function openDeleteDialog(topic) {
+function openDeleteTopicDialog(topic) {
     topicToDelete.value = topic;
 }
 
-function closeDeleteDialog() {
+function closeDeleteTopicDialog() {
     topicToDelete.value = null;
 }
 
-function deleteTopic() {
+function confirmDeleteTopic() {
     if (!topicToDelete.value) return;
 
     router.delete(`/topics/${topicToDelete.value.id}`, {
-        onSuccess: () => closeDeleteDialog(),
+        preserveScroll: true,
+        onSuccess: () => closeDeleteTopicDialog(),
     });
 }
 </script>
+
 <template>
     <Card>
         <CardHeader>
-            <CardTitle>Courses: {{ courses.data.length }}</CardTitle>
-            <CardDescription>
-                Topics: {{ Object.keys(topics).length }}
-            </CardDescription>
+            <CardTitle>Courses: {{ courses.length }}</CardTitle>
+            <CardDescription>Topics: {{ totalTopics }}</CardDescription>
         </CardHeader>
 
         <CardContent>
@@ -128,78 +101,77 @@ function deleteTopic() {
                 <TableHeader>
                     <TableRow>
                         <TableHead>Title</TableHead>
+                        <TableHead>Progress</TableHead>
                         <TableHead>Actions</TableHead>
                         <TableHead class="w-65">Topics</TableHead>
                     </TableRow>
                 </TableHeader>
 
                 <TableBody>
-                    <TableRow v-if="allCourses.length === 0">
+                    <TableRow v-if="courses.length === 0">
                         <TableCell
-                            colspan="3"
+                            colspan="4"
                             class="py-10 text-center text-muted-foreground"
                         >
                             No courses yet.
                         </TableCell>
                     </TableRow>
-                    <TableRow v-for="course in allCourses" :key="course.id">
+
+                    <TableRow v-for="course in courses" :key="course.id">
+                        <TableCell>{{ course.title }}</TableCell>
+
                         <TableCell>
-                            {{ course.title }}
+                            <div class="flex items-center gap-2">
+                                <div class="h-2 w-24 rounded bg-muted">
+                                    <div
+                                        class="h-2 rounded bg-primary"
+                                        :style="{
+                                            width: course.progress + '%',
+                                        }"
+                                    />
+                                </div>
+                                <span class="text-xs text-muted-foreground">
+                                    {{ course.progress }}%
+                                </span>
+                            </div>
                         </TableCell>
 
                         <TableCell>
-                            <Button as-child variant="outline">
-                                <Link :href="`/courses/${course.id}/edit`"
-                                    >Edit</Link
-                                >
-                            </Button>
-                            <!-- Delete button  -->
-                            <Dialog>
-                                <DialogTrigger as-child>
+                            <div class="flex items-center gap-2">
+                                <template v-if="course.can_manage">
+                                    <Button as-child variant="outline">
+                                        <Link
+                                            :href="`/courses/${course.id}/edit`"
+                                        >
+                                            Edit
+                                        </Link>
+                                    </Button>
+
                                     <Button
                                         variant="destructive"
                                         @click="courseToDelete = course"
                                     >
                                         Delete
                                     </Button>
-                                </DialogTrigger>
+                                </template>
 
-                                <DialogContent>
-                                    <DialogHeader>
-                                        <DialogTitle>Delete Course</DialogTitle>
-
-                                        <DialogDescription>
-                                            Are you sure you want to delete this
-                                            course?
-                                        </DialogDescription>
-                                    </DialogHeader>
-
-                                    <DialogFooter>
-                                        <DialogTrigger as-child>
-                                            <Button variant="outline"
-                                                >Cancel</Button
-                                            >
-                                        </DialogTrigger>
-
-                                        <Button
-                                            variant="destructive"
-                                            @click="confirmDelete"
-                                        >
-                                            Delete
-                                        </Button>
-                                    </DialogFooter>
-                                </DialogContent>
-                            </Dialog>
+                                <span
+                                    v-else
+                                    class="text-xs text-muted-foreground"
+                                >
+                                    Read only
+                                </span>
+                            </div>
                         </TableCell>
 
                         <TableCell>
                             <div class="space-y-2">
                                 <div
-                                    v-if="topics[course.id]?.length"
+                                    v-if="course.topics.length"
                                     class="flex flex-wrap gap-1.5"
                                 >
                                     <div
-                                        v-for="topic in topics[course.id]"
+                                        v-for="topic in course.topics"
                                         :key="topic.id"
                                         class="inline-flex items-center gap-1 rounded-full border bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground"
                                     >
@@ -211,11 +183,14 @@ function deleteTopic() {
                                         </Link>
 
                                         <Button
+                                            v-if="course.can_manage"
                                             variant="ghost"
                                             size="sm"
                                             type="button"
                                             class="text-muted-foreground transition hover:text-destructive"
-                                            @click="openDeleteDialog(topic)"
+                                            @click="
+                                                openDeleteTopicDialog(topic)
+                                            "
                                         >
                                             X
                                         </Button>
@@ -223,6 +198,7 @@ function deleteTopic() {
                                 </div>
 
                                 <form
+                                    v-if="course.can_manage"
                                     class="flex items-center gap-2"
                                     @submit.prevent="createTopic(course)"
                                 >
@@ -247,38 +223,60 @@ function deleteTopic() {
                 </TableBody>
             </Table>
         </CardContent>
-        <CardFooter class="justify-between">
-            <Button
-                variant="outline"
-                v-if="props.courses.current_page < props.courses.last_page"
-                @click="loadMore"
-            >
-                Load More
-            </Button>
 
+        <CardFooter class="justify-end">
             <Button as-child>
                 <Link href="/courses/create">Create Course</Link>
             </Button>
         </CardFooter>
     </Card>
-    <Dialog :open="topicToDelete !== null" @update:open="closeDeleteDialog">
-        <DialogContent class="sm:max-w-md">
-            <DialogHeader>
-                <DialogTitle>Delete topic</DialogTitle>
 
+    <!-- Delete course dialog -->
+    <Dialog
+        :open="courseToDelete !== null"
+        @update:open="(open) => !open && (courseToDelete = null)"
+    >
+        <DialogContent>
+            <DialogHeader>
+                <DialogTitle>Delete Course</DialogTitle>
                 <DialogDescription>
                     Are you sure you want to delete
-                    <span class="font-medium"> {{ topicToDelete?.title }} </span
+                    <span class="font-medium">{{ courseToDelete?.title }}</span
                     >?
                 </DialogDescription>
             </DialogHeader>
 
             <DialogFooter>
-                <Button variant="outline" @click="closeDeleteDialog">
+                <Button variant="outline" @click="courseToDelete = null">
                     Cancel
                 </Button>
+                <Button variant="destructive" @click="confirmDeleteCourse">
+                    Delete
+                </Button>
+            </DialogFooter>
+        </DialogContent>
+    </Dialog>
 
-                <Button variant="destructive" @click="deleteTopic">
+    <!-- Delete topic dialog -->
+    <Dialog
+        :open="topicToDelete !== null"
+        @update:open="(open) => !open && closeDeleteTopicDialog()"
+    >
+        <DialogContent class="sm:max-w-md">
+            <DialogHeader>
+                <DialogTitle>Delete topic</DialogTitle>
+                <DialogDescription>
+                    Are you sure you want to delete
+                    <span class="font-medium">{{ topicToDelete?.title }}</span
+                    >?
+                </DialogDescription>
+            </DialogHeader>
+
+            <DialogFooter>
+                <Button variant="outline" @click="closeDeleteTopicDialog">
+                    Cancel
+                </Button>
+                <Button variant="destructive" @click="confirmDeleteTopic">
                     Delete
                 </Button>
             </DialogFooter>
