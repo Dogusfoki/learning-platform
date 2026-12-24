@@ -84,15 +84,37 @@ class LessonProgressTest extends TestCase
         [$user, $course, $lessons] = $this->makeData(2);
 
         $this->actingAs($user)
-            ->patch("/lessons/{$lessons->first()->id}/progress", ['status' => 'completed']);
+            ->patch("/lessons/{$lessons->first()->id}/progress", ['status' => 'completed'])
+            ->assertRedirect();
 
         $this->actingAs($user)
-            ->get("/courses/{$course->id}")
+            ->get('/courses')
+            ->assertOk()
             ->assertInertia(
                 fn (AssertableInertia $page) => $page
-                ->component('Courses/Show')
-                ->where('progress', 50)
-                ->has('lessons', 2)
+                ->component('Courses/Index')
+                ->where('courses.0.id', $course->id)
+                ->where('courses.0.progress', 50)
+            );
+    }
+
+    public function test_course_progress_is_100_when_all_lessons_completed(): void
+    {
+        [$user, $course, $lessons] = $this->makeData(2);
+
+        foreach ($lessons as $lesson) {
+            $this->actingAs($user)
+                ->patch("/lessons/{$lesson->id}/progress", ['status' => 'completed'])
+                ->assertRedirect();
+        }
+
+        $this->actingAs($user)
+            ->get('/courses')
+            ->assertOk()
+            ->assertInertia(
+                fn (AssertableInertia $page) => $page
+                ->where('courses.0.id', $course->id)
+                ->where('courses.0.progress', 100)
             );
     }
 }
